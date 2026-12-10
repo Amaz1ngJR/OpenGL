@@ -10,8 +10,7 @@ class LightingScene final : public CameraScene {
 public:
     explicit LightingScene(const std::string& root)
         : shader_(loadShader(root, "lighting/phong-materials", "object")),
-          lightShader_(loadShader(root, "lighting/light-source", "light_cube")),
-          mesh_(cubeVertices(true), {3,3}) {}
+          mesh_(cubeVertices(true), {3,3}), lightCube_(root) {}
     void render(const SceneFrame& frame) override {
         glEnable(GL_DEPTH_TEST);
         // 光源使用独立动画时间；暂停时仍记录帧时间，恢复后不会补跑暂停期间的动画。
@@ -39,15 +38,9 @@ public:
         shader_->setVec3("material.specular", materialSpecular_);
         // shininess 控制高光集中程度：指数越大高光越窄，不等同于增加灯光亮度。
         shader_->setFloat("material.shininess", materialShininess_);
-        // 先绘制受光物体，再切换灯泡 shader 用同一网格绘制缩小后的光源。
+        // 先绘制受光物体，再绘制缩小后的光源标记。
         mesh_.draw();
-        lightShader_->use();
-        lightShader_->setMat4("projection", proj);
-        lightShader_->setMat4("view", view);
-        lightShader_->setVec3("lightColor", lightColor);
-        auto model = glm::translate(glm::mat4(1), lightPos);
-        lightShader_->setMat4("model", glm::scale(model, glm::vec3(.2f)));
-        mesh_.draw();
+        lightCube_.draw(view, proj, lightPos, .2f, lightColor);
     }
     void drawControls() override {
         // 刚进入暂停时继承当前动画颜色，避免勾选瞬间发生跳色。
@@ -79,8 +72,9 @@ private:
     glm::vec3 materialDiffuse_{1.0f, 0.5f, 0.31f};
     glm::vec3 materialSpecular_{0.5f, 0.5f, 0.5f};
     float materialShininess_ = 32.0f;
-    std::unique_ptr<Shader> shader_, lightShader_;
+    std::unique_ptr<Shader> shader_;
     Mesh mesh_;
+    LightCube lightCube_;
 };
 
 } // namespace

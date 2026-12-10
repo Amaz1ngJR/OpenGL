@@ -39,4 +39,19 @@ std::vector<float> cubeVertices(bool withNormals, bool withUV) {
     return vertices;
 }
 
+LightCube::LightCube(const std::string& root)
+    : shader_(loadShader(root, "lighting/light-source", "light_cube")),
+      mesh_(cubeVertices(true), {3,3}) {}
+
+void LightCube::draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3& position,
+                     float size, const glm::vec3& color) const {
+    shader_->use();
+    shader_->setMat4("view", view);
+    shader_->setMat4("projection", projection);
+    shader_->setVec3("lightColor", color);
+    const auto model = glm::translate(glm::mat4(1.f), position);
+    shader_->setMat4("model", glm::scale(model, glm::vec3(size)));
+    mesh_.draw();
+}
+
 } // namespace sceneSupport

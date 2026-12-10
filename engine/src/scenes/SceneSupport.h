@@ -207,4 +207,15 @@ protected:
 std::unique_ptr<Shader> loadShader(const std::string& root, const std::string& directory,
                                    const std::string& name = "shader");
 std::vector<float> cubeVertices(bool withNormals, bool withUV = false);
+
+// 不受场景光照影响的立方体标记；size 是世界空间中的边长。
+class LightCube {
+public:
+    explicit LightCube(const std::string& root);
+    void draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3& position,
+              float size, const glm::vec3& color = glm::vec3(1.f)) const;
+private:
+    std::unique_ptr<Shader> shader_;
+    Mesh mesh_;
+};
 } // namespace sceneSupport

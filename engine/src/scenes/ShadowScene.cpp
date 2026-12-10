@@ -199,6 +199,7 @@ public:
     explicit ShadowScene(const std::string& root)
         : surface_(loadShader(root, "shadows", "surface")), depth_(loadShader(root, "shadows", "depth")),
           marker_(loadShader(root, "lighting/light-source", "light_cube")),
+          pointMarker_(root),
           floor_({-6,0,-6, 0,1,0, 0,6, -6,0,6, 0,1,0, 0,0, 6,0,6, 0,1,0, 6,0,
                   -6,0,-6, 0,1,0, 0,6, 6,0,6, 0,1,0, 6,0, 6,0,-6, 0,1,0, 6,6}, {3,3,2}),
           // 底边与地板左边共用两个端点；U 朝 -Z、V 朝 +Y，每 2 个世界单位平铺一次。
@@ -300,10 +301,10 @@ public:
         drawObjects(*surface_, true);
 
         if (showLights_) {
+            if (point_.enabled) pointMarker_.draw(view, proj, pointPosition_, .10f, point_.color);
             marker_->use();
             marker_->setMat4("view", view);
             marker_->setMat4("projection", proj);
-            if (point_.enabled) drawMarker(cube_, point_.color, place(pointPosition_, glm::vec3(.10f)));
             if (area_.enabled) {
                 // 深色边框与背板包住朝下的发光面；两者随面光源尺寸一起变化。
                 drawMarker(cube_, {.18f,.20f,.24f}, place(areaPosition_ + glm::vec3(0,.04f,0),
@@ -447,6 +448,7 @@ private:
     }
 
     std::unique_ptr<Shader> surface_, depth_, marker_;
+    LightCube pointMarker_;
     Mesh floor_, wall_, cube_, arrowHead_, spotFixture_;
     Texture wood_, box_, wallTexture_, wallNormal_, wallRoughness_, wallMetallic_, wallAO_;
     std::unique_ptr<SceneModel> smiling_, waving_, blueCar_;

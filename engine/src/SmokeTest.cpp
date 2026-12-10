@@ -16,7 +16,7 @@
 
 namespace {
 // 通过真实 ImGui 鼠标事件点击面板顶部的指定行（含等高的折叠标题）。
-void clickControlRow(Scene& scene, int index) {
+void toggleCheckbox(Scene& scene, int index = 0) {
     ImVec2 checkbox;
     for (int step = 0; step < 4; ++step) {
         ImGui_ImplOpenGL3_NewFrame();
@@ -27,7 +27,7 @@ void clickControlRow(Scene& scene, int index) {
         ImGui::NewFrame();
         ImGui::SetNextWindowPos(ImVec2(0, 0));
         ImGui::SetNextWindowSize(ImVec2(360, 500));
-        ImGui::Begin("Pause control test");
+        ImGui::Begin("Checkbox control test");
         checkbox = ImGui::GetCursorScreenPos();
         checkbox.x += 5;
         checkbox.y += 5 + index * ImGui::GetFrameHeightWithSpacing();
@@ -37,8 +37,6 @@ void clickControlRow(Scene& scene, int index) {
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     }
 }
-
-void toggleFirstCheckbox(Scene& scene) { clickControlRow(scene, 0); }
 }
 
 // 在真实 OpenGL 上下文下反复创建/绘制/销毁所有场景，检查 GL 错误和非空画面。
@@ -115,7 +113,7 @@ void smokeTest(GLFWwindow* window, const std::string& root, const std::string& m
                 glGetUniformfv(program, modelLocation, previousModel);
                 glGetUniformfv(program, colorLocation, previousColor);
 
-                toggleFirstCheckbox(*scene);
+                toggleCheckbox(*scene);
                 for (float time : {2.0f, 3.0f}) {
                     scene->render({time, .016f, static_cast<float>(width) / height});
                     glGetIntegerv(GL_CURRENT_PROGRAM, &program);
@@ -130,7 +128,7 @@ void smokeTest(GLFWwindow* window, const std::string& root, const std::string& m
                             throw std::runtime_error("Paused light color changed");
                 }
                 // 取消暂停后时间恢复推进，模型矩阵中的光源位置应继续绕圈。
-                toggleFirstCheckbox(*scene);
+                toggleCheckbox(*scene);
                 scene->render({4.0f, .016f, static_cast<float>(width) / height});
                 glGetIntegerv(GL_CURRENT_PROGRAM, &program);
                 GLfloat resumedModel[16]{}, resumedColor[3]{};
@@ -164,6 +162,49 @@ void smokeTest(GLFWwindow* window, const std::string& root, const std::string& m
         }
     }
     {
+        auto scene = createSurfaceMappingScene(root);
+        const int w = std::min(640, width), h = std::min(360, height);
+        auto capture = [&] {
+            std::vector<unsigned char> image(w * h * 4);
+            glViewport(0, 0, w, h);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            scene->render({1.f, .016f, float(w) / h});
+            glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, image.data());
+            return image;
+        };
+        GLuint query = 0, triangles = 0;
+        glGenQueries(1, &query);
+        glBeginQuery(GL_PRIMITIVES_GENERATED, query);
+        const auto both = capture();
+        glEndQuery(GL_PRIMITIVES_GENERATED);
+        glGetQueryObjectuiv(query, GL_QUERY_RESULT, &triangles);
+        glDeleteQueries(1, &query);
+        // 两面砖墙各两个三角形，光源立方体十二个；错误的顶点步长会产生多余三角形。
+        if (triangles != 16) throw std::runtime_error("Surface mapping light cube triangle count is incorrect");
+        toggleCheckbox(*scene);
+        const auto parallaxOnly = capture();
+        toggleCheckbox(*scene, 1);
+        const auto neither = capture();
+        size_t normalChanges = 0, parallaxChanges = 0, lightPixels = 0;
+        for (size_t p = 0; p < both.size(); p += 4) {
+            const bool left = (p / 4) % w < static_cast<size_t>(w / 2);
+            const bool normalChanged = !std::equal(&both[p], &both[p] + 3, &parallaxOnly[p]);
+            const bool parallaxChanged = !std::equal(&parallaxOnly[p], &parallaxOnly[p] + 3, &neither[p]);
+            if ((!left && normalChanged) || (left && parallaxChanged))
+                throw std::runtime_error("Surface mapping toggle changed the other material");
+            normalChanges += normalChanged;
+            parallaxChanges += parallaxChanged;
+            if ((p / 4) / w >= static_cast<size_t>(h * 4 / 5) &&
+                both[p] == 255 && both[p + 1] == 255 && both[p + 2] == 255)
+                ++lightPixels;
+        }
+        if (lightPixels < 20) throw std::runtime_error("Surface mapping light marker not visible");
+        if (normalChanges < 100 || parallaxChanges < 100 || glGetError() != GL_NO_ERROR)
+            throw std::runtime_error("Surface mapping toggles did not render distinct results");
+        glUseProgram(0);
+        std::cout << "PASS independent normal and parallax mapping toggles\n";
+    }
+    {
         auto scene = createShadowScene(root);
         const int x = width > 3 ? 3 : 0, y = height > 5 ? 5 : 0;
         const int w = std::min(640, width - x), h = std::min(360, height - y);
@@ -182,7 +223,7 @@ void smokeTest(GLFWwindow* window, const std::string& root, const std::string& m
             return image;
         };
         auto shadowed = capture(0);
-        toggleFirstCheckbox(*scene);
+        toggleCheckbox(*scene);
         auto unshadowed = capture(0);
         auto waving = capture(.7f);
         size_t darkened = 0, moved = 0;
@@ -196,13 +237,13 @@ void smokeTest(GLFWwindow* window, const std::string& root, const std::string& m
         std::cout << "PASS Lulu scene shadow toggle and bone motion\n";
 
         // 隐藏灯具，只测聚光灯对物体的照明；分别扣除其他三盏灯的贡献。
-        clickControlRow(*scene, 1); // Show light markers
+        toggleCheckbox(*scene, 1); // Show light markers
         const auto spotLit = capture(0);
-        clickControlRow(*scene, 4); // Spotlight > Enabled（标题在第 3 行，从 0 起）
+        toggleCheckbox(*scene, 4); // Spotlight > Enabled（标题在第 3 行，从 0 起）
         const auto noSpotLit = capture(0);
-        clickControlRow(*scene, 0); // Cast shadows
+        toggleCheckbox(*scene); // Cast shadows
         const auto noSpotShadow = capture(0);
-        clickControlRow(*scene, 4); // 重新启用聚光灯，必须重新生成它的深度图。
+        toggleCheckbox(*scene, 4); // 重新启用聚光灯，必须重新生成它的深度图。
         const auto spotShadow = capture(0);
         auto linearBlue = [](unsigned char value) { return std::pow(value / 255.f, 2.2f); };
         size_t spotPixels = 0, blockedPixels = 0;
@@ -464,12 +505,12 @@ void smokeTest(GLFWwindow* window, const std::string& root, const std::string& m
             return pixels;
         };
         const auto original=capture(0);
-        toggleFirstCheckbox(*scene);
+        toggleCheckbox(*scene);
         const auto animated=capture(.5f);
         size_t changed=0;
         for(size_t p=0;p<original.size();p+=4) if(original[p]!=animated[p]) ++changed;
         if(changed<50) throw std::runtime_error("Enabling skeletal animation after loading has no effect");
-        toggleFirstCheckbox(*scene);
+        toggleCheckbox(*scene);
         if(capture(.5f)!=original) throw std::runtime_error("Disabling skeletal animation did not restore static model");
         if(glGetError()!=GL_NO_ERROR) throw std::runtime_error("Animation mode toggle GL error");
         glUseProgram(0); glBindVertexArray(0);
