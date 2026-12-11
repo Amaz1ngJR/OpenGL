@@ -205,6 +205,36 @@ void smokeTest(GLFWwindow* window, const std::string& root, const std::string& m
         std::cout << "PASS independent normal and parallax mapping toggles\n";
     }
     {
+        auto scene = createHdrScene(root);
+        const int w = std::min(640, width), h = std::min(360, height);
+        auto capture = [&] {
+            std::vector<unsigned char> image(w * h * 4);
+            glViewport(0, 0, w, h);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            scene->render({1.f, 0.f, float(w) / h});
+            glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, image.data());
+            return image;
+        };
+        const auto mapped = capture();
+        toggleCheckbox(*scene);
+        const auto unmapped = capture();
+        // 关闭色调映射后，原先保留亮度层次的高光通道应被截断。
+        size_t compressedHighlights = 0;
+        for (size_t p = 0; p < mapped.size(); p += 4) {
+            for (int c = 0; c < 3; ++c) {
+                if (unmapped[p + c] == 255 && mapped[p + c] >= 32 && mapped[p + c] <= 250) {
+                    ++compressedHighlights;
+                    break;
+                }
+            }
+        }
+        if (glGetError() != GL_NO_ERROR) throw std::runtime_error("OpenGL error in HDR tone mapping test");
+        if (compressedHighlights < static_cast<size_t>(std::max(1, w * h / 10000)))
+            throw std::runtime_error("HDR tone mapping did not compress clipped highlights");
+        glUseProgram(0);
+        std::cout << "PASS HDR tone mapping toggle and highlight compression\n";
+    }
+    {
         auto scene = createShadowScene(root);
         const int x = width > 3 ? 3 : 0, y = height > 5 ? 5 : 0;
         const int w = std::min(640, width - x), h = std::min(360, height - y);

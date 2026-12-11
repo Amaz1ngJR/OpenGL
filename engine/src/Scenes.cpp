@@ -24,7 +24,8 @@ const std::vector<SceneInfo> sceneInfos = {
     {"Advanced lighting: Phong / Blinn-Phong", SceneCategory::Lighting},
     {"Gamma correction", SceneCategory::Lighting},
     {"Shadow mapping", SceneCategory::Lighting},
-    {"Normal Mapping & Parallax Mapping", SceneCategory::Lighting}
+    {"Normal Mapping & Parallax Mapping", SceneCategory::Lighting},
+    {"HDR", SceneCategory::Lighting}
 };
 const std::vector<SceneCategoryInfo> sceneCategories = {
     {SceneCategory::Basics, "Basics & geometry"},
@@ -61,6 +62,7 @@ std::unique_ptr<Scene> createScene(int index, const std::string& root) {
         case 16: return createGammaCorrectionScene(root);
         case 17: return createShadowScene(root);
         case 18: return createSurfaceMappingScene(root);
+        case 19: return createHdrScene(root);
         default: throw std::out_of_range("Invalid scene index");
     }
 }
