@@ -273,6 +273,42 @@ void smokeTest(GLFWwindow* window, const std::string& root, const std::string& m
         std::cout << "PASS bloom glow, toggle and state restoration\n";
     }
     {
+        auto scene = createPbrScene(root);
+        const int w = std::min(640, width), h = std::min(360, height);
+        auto capture = [&] {
+            std::vector<unsigned char> image(w * h * 4);
+            glViewport(0, 0, w, h);
+            glClearColor(0, 0, 0, 1);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            scene->render({1.f, 0.f, float(w) / h});
+            glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, image.data());
+            return image;
+        };
+        const auto textured = capture();
+        toggleCheckbox(*scene, 1); // 关闭法线贴图，保留其余材质通道。
+        const auto flat = capture();
+        toggleCheckbox(*scene); // 切换到参数网格。
+        const auto grid = capture();
+        size_t normalChanges = 0, gridChanges = 0, gridCoverage = 0;
+        for (size_t p = 0; p < textured.size(); p += 4) {
+            int normalDelta = 0, gridDelta = 0;
+            for (int c = 0; c < 3; ++c) {
+                normalDelta += std::abs(int(textured[p + c]) - flat[p + c]);
+                gridDelta += std::abs(int(flat[p + c]) - grid[p + c]);
+            }
+            if (normalDelta > 12) ++normalChanges;
+            if (gridDelta > 12) ++gridChanges;
+            if (grid[p] || grid[p + 1] || grid[p + 2]) ++gridCoverage;
+        }
+        if (glGetError() != GL_NO_ERROR) throw std::runtime_error("OpenGL error in PBR test");
+        if (normalChanges < static_cast<size_t>(std::max(1, w * h / 1000)))
+            throw std::runtime_error("PBR normal mapping did not change the material previews");
+        const auto minGridPixels = static_cast<size_t>(std::max(1, w * h / 100));
+        if (gridChanges < minGridPixels || gridCoverage < minGridPixels)
+            throw std::runtime_error("PBR parameter grid is missing or unchanged");
+        std::cout << "PASS PBR textured materials, normal mapping and parameter grid\n";
+    }
+    {
         auto scene = createShadowScene(root);
         const int x = width > 3 ? 3 : 0, y = height > 5 ? 5 : 0;
         const int w = std::min(640, width - x), h = std::min(360, height - y);

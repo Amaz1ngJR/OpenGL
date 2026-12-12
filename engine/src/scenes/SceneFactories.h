@@ -16,6 +16,7 @@ std::unique_ptr<Scene> createShadowScene(const std::string& root);
 std::unique_ptr<Scene> createSurfaceMappingScene(const std::string& root);
 std::unique_ptr<Scene> createHdrScene(const std::string& root);
 std::unique_ptr<Scene> createBloomScene(const std::string& root);
+std::unique_ptr<Scene> createPbrScene(const std::string& root);
 std::unique_ptr<Scene> createFramebufferScene(const std::string& root, int effect = 0);
 std::unique_ptr<Scene> createCubemapScene(const std::string& root, int cubeMode = 0, int sphereMode = 1);
 std::unique_ptr<Scene> createAsteroidBeltScene(const std::string& root, int amount = 2000, bool instanced = true);
