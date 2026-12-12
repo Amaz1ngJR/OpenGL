@@ -235,6 +235,44 @@ void smokeTest(GLFWwindow* window, const std::string& root, const std::string& m
         std::cout << "PASS HDR tone mapping toggle and highlight compression\n";
     }
     {
+        auto scene = createBloomScene(root);
+        const int w = std::min(640, width), h = std::min(360, height);
+        auto capture = [&] {
+            std::vector<unsigned char> image(w * h * 4);
+            glViewport(0, 0, w, h);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            scene->render({1.f, 0.f, float(w) / h});
+            GLint draw = 0, read = 0, viewport[4];
+            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+            glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+            glGetIntegerv(GL_VIEWPORT, viewport);
+            if (draw != 0 || read != 0 || viewport[0] != 0 || viewport[1] != 0 ||
+                viewport[2] != w || viewport[3] != h)
+                throw std::runtime_error("Bloom scene did not restore target/viewport");
+            glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, image.data());
+            return image;
+        };
+        const auto bloomed = capture();
+        toggleCheckbox(*scene); // 关闭 Bloom
+        const auto plain = capture();
+        toggleCheckbox(*scene); // 重新开启，验证多遍管线可以重复执行。
+        const auto restored = capture();
+        // 关闭泛光后只有光源本身发亮；开启时周围原本较暗的像素应被光晕抬亮。
+        size_t brightened = 0, divergent = 0;
+        for (size_t p = 0; p < bloomed.size(); p += 4) {
+            bool brighter = false;
+            for (int c = 0; c < 3; ++c) brighter |= bloomed[p + c] > plain[p + c] + 8;
+            if (brighter) ++brightened;
+            if (!std::equal(&bloomed[p], &bloomed[p] + 3, &restored[p])) ++divergent;
+        }
+        if (glGetError() != GL_NO_ERROR) throw std::runtime_error("OpenGL error in bloom test");
+        if (brightened < static_cast<size_t>(std::max(1, w * h / 500)))
+            throw std::runtime_error("Bloom did not brighten pixels around bright lights");
+        if (divergent != 0) throw std::runtime_error("Bloom toggle did not reproduce the same image");
+        glUseProgram(0);
+        std::cout << "PASS bloom glow, toggle and state restoration\n";
+    }
+    {
         auto scene = createShadowScene(root);
         const int x = width > 3 ? 3 : 0, y = height > 5 ? 5 : 0;
         const int w = std::min(640, width - x), h = std::min(360, height - y);

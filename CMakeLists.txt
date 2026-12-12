@@ -55,6 +55,7 @@ add_executable(OpenGLLearn
     engine/src/scenes/ShadowScene.cpp
     engine/src/scenes/SurfaceMappingScene.cpp
     engine/src/scenes/HdrScene.cpp
+    engine/src/scenes/BloomScene.cpp
     engine/src/ModelScene.cpp
     engine/src/FileDialog.cpp
     third_party/imgui/imgui.cpp

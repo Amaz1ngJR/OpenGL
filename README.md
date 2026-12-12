@@ -43,7 +43,7 @@
 | --- | --- |
 | Basics & geometry（基础几何） | No scene、Triangle、Uniform rectangle、Transform+Face culling |
 | Textures & environment maps（纹理与环境贴图） | Texture、Cubemaps |
-| Lighting & color（光照与颜色） | Phong lighting + materials、Advanced lighting: Phong / Blinn-Phong、Gamma correction、Shadow mapping、Normal Mapping & Parallax Mapping、HDR |
+| Lighting & color（光照与颜色） | Phong lighting + materials、Advanced lighting: Phong / Blinn-Phong、Gamma correction、Shadow mapping、Normal Mapping & Parallax Mapping、HDR、Bloom |
 | Rendering techniques（渲染技术） | Depth testing、Stencil testing、Blending、Framebuffers、Anti Aliasing |
 | Models & instancing（模型与实例化） | Model viewer、Asteroid belt、Solar system，以及 Load local model... 快捷入口 |
 
@@ -68,6 +68,7 @@
 17. **Shadow mapping**：木地板、左侧 PBR 砖墙、贴图箱子、蓝车噜噜、傻笑噜噜和播放骨骼动画的挥手噜噜。点光源用立方体深度图，朝下的矩形面光源用 4 个采样点近似软阴影，平行光用正交深度图，聚光灯用独立的透视深度图。聚光灯支持位置、朝向与内外锥半角调节，锥边渐变衰减；灯筒和镜头随出光方向转动。四种光源可独立开关并调整颜色和强度，点光源、面光源和聚光灯均可重置位置。
 18. **Normal Mapping & Parallax Mapping**：左侧用 `brickwall.jpg` 和 `brickwall_normal.jpg` 对比法线贴图对光照的影响；右侧用 `bricks2.jpg` 和 `bricks2_disp.jpg` 对比视差遮蔽映射对砖缝外观的影响。两种效果可独立开关，可调整光源位置与视差深度；左右移动相机可以观察视差变化。
 19. **HDR**：在木质隧道中，将明暗差异较大的光照先写入 `RGBA16F` 浮点帧缓冲。关闭 `HDR tone mapping` 可观察远端高光被截白；开启后调低 `Exposure`，可看清亮处的木纹。主光源位置和相机均可重置。
+20. **Bloom**：暗房间的木地板与倾斜木箱由四盏彩色灯照亮，灯本身和地板上高亮的光池都超过 1 的线性亮度。渲染时先把场景写入 `RGBA16F` 浮点帧缓冲，按亮度阈值把高光提取到半分辨率纹理，再用横向/纵向分离的高斯模糊在两张 FBO 之间乒乓，最后把光晕在线性 HDR 空间叠加回场景再统一色调映射。可开关泛光、调节阈值、强度、模糊次数与曝光。
 
 场景按需创建。切换时先创建新场景，创建成功后再销毁旧场景；场景独占的 shader、纹理和网格对象会随场景析构释放。3D 场景支持 **WASD** 移动、按住鼠标右键拖动视角、滚轮缩放；**ESC** 退出。ImGui 标签使用英文，避免默认字体缺少中文字形。
 
